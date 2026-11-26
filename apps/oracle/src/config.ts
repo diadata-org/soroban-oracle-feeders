@@ -120,6 +120,21 @@ if (!Number.isInteger(oracleDecimals) || oracleDecimals < 0 || oracleDecimals > 
   process.exit(1);
 }
 
+function parseBoolean(value: string | undefined, envName: string, fallback: boolean): boolean {
+  const text = (value ?? '').trim().toLowerCase();
+  if (!text) {
+    return fallback;
+  }
+  if (['true', '1', 'yes', 'on'].includes(text)) {
+    return true;
+  }
+  if (['false', '0', 'no', 'off'].includes(text)) {
+    return false;
+  }
+  console.error(`${envName} must be "true" or "false", not "${value}"`);
+  process.exit(1);
+}
+
 export enum ChainName {
   Kadena = 'kadena',
   Soroban = 'soroban',
@@ -199,6 +214,9 @@ export default {
     maxRetryAttempts: 3,
     // Wait between retries: this, then twice this, ...
     retryDelayMs: parseInt(process.env.MIDNIGHT_RETRY_DELAY_SECONDS || '20', 10) * 1000,
+    // Fill updates with other assets up to whole batches of 10 distinct ones, because the node rejects
+    // batches of one or two assets (custom error 231, midnight-ledger#838). Set to "false" once fixed.
+    fillBatches: parseBoolean(process.env.MIDNIGHT_FILL_BATCHES, 'MIDNIGHT_FILL_BATCHES', true),
   },
 
   chainName: (process.env.CHAIN_NAME as ChainName) || ChainName.Soroban,

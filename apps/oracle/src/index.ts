@@ -3,6 +3,7 @@ import { createAsyncQueue, intoAsyncIterable } from '@repo/common';
 import { Asset, getAssetPrices } from './api';
 import config, { ChainName } from './config';
 import { getCmcPrice, getCoingeckoPrice } from './guardian';
+import { fillToWholeBatches } from './midnightFill';
 import {
   extendOracleTtl,
   restoreOracle,
@@ -45,7 +46,8 @@ async function update(published: Map<string, number>, prices: Map<string, number
   const updateCollector = new Map<string, number>();
   const priceCollector = new Map(published);
 
-  for (const [symbol, price] of filtered) {
+  // Checks a price against the asset's guardians (CoinGecko/CMC); true when it may be written.
+  const passesGuardians = async (symbol: string, price: number) => {
     const asset = config.api.assets.find((x) => x.symbol === symbol)!;
     const externalPrices = [];
 
@@ -75,10 +77,17 @@ async function update(published: Map<string, number>, prices: Map<string, number
 
       if (!matched) {
         console.log(`Error: No guardian match found for asset ${symbol} with price ${price}!`);
-        continue;
+        return false;
       }
     } else if (asset.coingeckoName || asset.cmcName) {
       console.error('Error: None of the guardians returned a valid result"');
+      return false;
+    }
+    return true;
+  };
+
+  for (const [symbol, price] of filtered) {
+    if (!(await passesGuardians(symbol, price))) {
       continue;
     }
 
@@ -89,6 +98,10 @@ async function update(published: Map<string, number>, prices: Map<string, number
         published.get(symbol) ?? 0
       } of asset ${symbol}. New price: ${price}`,
     );
+  }
+
+  if (config.chainName === ChainName.Midnight && config.midnight.fillBatches) {
+    await fillToWholeBatches(updateCollector, published, prices, passesGuardians);
   }
 
   if (updateCollector.size) {

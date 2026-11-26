@@ -61,6 +61,9 @@ MIDNIGHT_SYNC_TIMEOUT_SECONDS="3600"
 MIDNIGHT_STALE_RESYNC_SECONDS="900"
 # wait between transaction retries (this, then 2x, ...)
 MIDNIGHT_RETRY_DELAY_SECONDS="20"
+# fill updates with other assets up to batches of 10 distinct ones (works around custom error 231,
+# midnight-ledger#838); set to "false" once the node accepts batches of one or two assets
+MIDNIGHT_FILL_BATCHES="true"
 
 FREQUENCY_SECONDS="120"
 MANDATORY_FREQUENCY_SECONDS="0"
@@ -137,5 +140,5 @@ The Midnight feeder writes to the key/value oracle from the [DIA Midnight oracle
 - Every write is proven locally, so a [Midnight proof server](https://docs.midnight.network/develop/tutorial/using/proof-server) must be reachable at `MIDNIGHT_PROOF_SERVER_URL`. Its version must match the network (see `oracle-cli/proof-server-*.yml` in the Midnight repository).
 - On startup the wallet syncs against the chain before the first update is sent. On a fresh wallet this can take a long time; set `MIDNIGHT_SYNC_CACHE_DIR` to a persistent, writable directory (a PersistentVolume on Kubernetes) so restarts resume from the saved state. The sync progress is saved there every 5 minutes, and when the sync fails. The feeder exits if the sync does not finish within `MIDNIGHT_SYNC_TIMEOUT_SECONDS`, and the next start continues from the last save. A full sync from scratch replays every shielded and DUST event of the chain and needs several CPU cores; copying the cache file (`wallet-<network>-<address suffix>.json`) from a synced feeder skips it.
 - After that, a watchdog keeps the wallet in sync in the background. The SDK never reconnects a dropped indexer subscription, so the feeder resumes the wallet from its saved state when an indexer connection drops, when the process was suspended (e.g. a laptop sleeping), or when the wallet has had no update for `MIDNIGHT_STALE_RESYNC_SECONDS`. It also saves the sync cache every 10 minutes. Transactions wait for any resync and for the wallet to catch up first.
-- The contract only accepts batches of exactly 10 entries. Updates are split into batches of 10 and short batches are padded by repeating their last entry.
+- The contract only accepts batches of exactly 10 entries, and the node rejects batches that write only one or two distinct assets (`1010: Invalid Transaction: Custom error: 231`, midnight-ledger#838). So when fewer assets deviated, the update is filled up to whole batches of 10 with the current prices of other assets, the ones that moved most since their last write first. Fillers pass the same CoinGecko/CMC check as any update, so an update can cost up to 9 extra guardian requests. Configure at least 10 assets; with fewer, a batch has to repeat entries and may still be rejected. Once the node accepts small batches again, set `MIDNIGHT_FILL_BATCHES=false` to write only the assets that deviated.
 - Prices are stored with `ORACLE_DECIMALS` decimals (default 8) and timestamps in Unix milliseconds, as on Stacks, Alephium and OP_NET.
