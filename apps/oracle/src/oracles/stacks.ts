@@ -12,7 +12,6 @@ import {
   TransactionVersion,
 } from '@stacks/transactions';
 import { StacksDevnet, StacksMainnet, StacksTestnet } from '@stacks/network';
-import type { TransactionResults } from '@stacks/stacks-blockchain-api-types';
 import config, { ChainName } from '../config';
 import { splitIntoFixedBatches, toFixedPoint } from '../utils';
 
@@ -121,19 +120,64 @@ export async function updateOracle(keys: string[], prices: number[]) {
   console.log('Oracle updated');
 }
 
-async function getAccountNonce(address: string) {
-  const query = new URLSearchParams();
-  query.set('from_address', address);
-  query.set('limit', '1');
-  query.set('sort_by', 'burn_block_time');
-  query.set('order', 'desc');
-  query.set('unanchored', 'false');
+const NONCE_LOOKUP_ATTEMPTS = 3;
+const NONCE_LOOKUP_TIMEOUT_MS = 10_000;
+const NONCE_LOOKUP_RETRY_DELAY_MS = 5_000;
 
-  const res = await axios(`${config.stacks.rpcUrl}/extended/v1/tx?${query}`);
-  const body = res.data as TransactionResults;
+// The API's AddressNonces type says number, but the API returns null for an account that has
+// never executed a tx.
+interface AddressNonces {
+  last_executed_tx_nonce: number | null;
+}
 
-  if (body.total) {
-    return BigInt(body.results[0].nonce + 1);
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function describeError(err: unknown): string {
+  if (axios.isAxiosError(err)) {
+    return err.response ? `HTTP ${err.response.status}` : `${err.code ?? 'error'}: ${err.message}`;
   }
-  return 0n;
+  return err instanceof Error ? err.message : String(err);
+}
+
+// The next nonce is the highest *executed* nonce + 1, read from the API's per-address nonce index.
+//
+// This used to take the newest mined tx sorted by burn_block_time. Bitcoin block timestamps are
+// not monotonic, so when nonce N landed in a burn block stamped earlier than N-1's, the lookup
+// returned N-1 and the feeder re-sent the used nonce N (BadNonce) until an outside tx from the
+// wallet moved it on: stalls of 8-32 h on 2026-11-22, 11-24 and 11-26. The same query also
+// returned Hiro 504s that crashed the process: 13:10-14:25 UTC on 2026-11-30.
+//
+// Mempool txs are not counted (possible_next_nonce would count them), so the nonce still follows
+// the last executed tx, as it did before.
+export async function getAccountNonce(
+  address: string,
+  retryDelayMs = NONCE_LOOKUP_RETRY_DELAY_MS,
+): Promise<bigint> {
+  const urls = [config.stacks.rpcUrl, config.stacks.backupRpcUrl].filter((url): url is string =>
+    Boolean(url),
+  );
+  let lastError: unknown = new Error('no Stacks RPC URL configured');
+
+  for (const url of urls) {
+    for (let attempt = 1; attempt <= NONCE_LOOKUP_ATTEMPTS; attempt++) {
+      try {
+        const res = await axios.get<AddressNonces>(
+          `${url}/extended/v1/address/${address}/nonces`,
+          { timeout: NONCE_LOOKUP_TIMEOUT_MS },
+        );
+        const lastExecuted = res.data.last_executed_tx_nonce;
+        return lastExecuted === null ? 0n : BigInt(lastExecuted) + 1n;
+      } catch (err) {
+        lastError = err;
+        console.error(
+          `Nonce lookup on ${url} failed (attempt ${attempt} of ${NONCE_LOOKUP_ATTEMPTS}): ${describeError(err)}`,
+        );
+        if (attempt < NONCE_LOOKUP_ATTEMPTS) {
+          await sleep(retryDelayMs);
+        }
+      }
+    }
+  }
+
+  throw new Error(`Nonce lookup failed on every Stacks RPC: ${describeError(lastError)}`);
 }

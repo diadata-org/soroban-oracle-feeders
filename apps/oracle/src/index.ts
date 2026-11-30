@@ -125,7 +125,7 @@ async function update(published: Map<string, number>, prices: Map<string, number
         await updateAlephiumOracle(keys, values);
         break;
       case ChainName.Stacks:
-        updateStacksOracle(keys, values);
+        await updateStacksOracle(keys, values);
         break;
       case ChainName.Opnet:
         await updateOpNetOracle(keys, values);
