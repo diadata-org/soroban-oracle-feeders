@@ -108,7 +108,7 @@ describe('Lumina prices from the OracleIntentRegistry', () => {
 
     expect(prices.size).toBe(0);
     const logged = errors.mock.calls.map((call) => call.join(' ')).join('\n');
-    expect(logged).toContain('ETH/USD is too old');
+    expect(logged).toContain('Skipping ETH/USD: its Lumina value is 7200s old');
     expect(logged).toContain(
       'XYZ/USD from the DIA Lasernet OracleIntentRegistry: no "OracleUpdate" intent',
     );

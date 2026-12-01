@@ -158,7 +158,10 @@ export async function getLuminaPrices(assets: readonly LuminaAsset[]) {
 
     const { dataAgeTimeout } = config.lumina;
     if (dataAgeTimeout && now > timestamp + dataAgeTimeout) {
-      console.error(`Value retrieved from DIA Lasernet for ${luminaKey} is too old: ${timestamp}`);
+      console.error(
+        `Skipping ${luminaKey}: its Lumina value is ${now - timestamp}s old, more than ` +
+          `DATA_AGE_TIMEOUT_SECONDS (${dataAgeTimeout}s)`,
+      );
       continue;
     }
 

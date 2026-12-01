@@ -135,6 +135,23 @@ function parseBoolean(value: string | undefined, envName: string, fallback: bool
   process.exit(1);
 }
 
+function parseDataAgeTimeout(value: string | undefined): bigint {
+  const text = (value ?? '').trim();
+  if (!text) {
+    return 3600n;
+  }
+  if (!/^\d+$/.test(text)) {
+    console.error(`DATA_AGE_TIMEOUT_SECONDS must be a whole number of seconds, not "${value}"`);
+    process.exit(1);
+  }
+  if (text === '0') {
+    console.warn(
+      'DATA_AGE_TIMEOUT_SECONDS=0: Lumina prices of any age are written with a fresh timestamp',
+    );
+  }
+  return BigInt(text);
+}
+
 export enum ChainName {
   Kadena = 'kadena',
   Soroban = 'soroban',
@@ -265,8 +282,10 @@ export default {
             'DIAOracleV2',
           )
         : ('0x0000000000000000000000000000000000000000' as const),
-    // Values older than this are skipped; 0 disables the check.
-    dataAgeTimeout: BigInt(process.env.DATA_AGE_TIMEOUT_SECONDS || '0'),
+    // Lumina values older than this are skipped. Every write gets the time of the write as its
+    // timestamp, so without this check a stalled Lumina price would keep being written as fresh.
+    // Defaults to an hour (the validity window the Lumina attestors give their intents); 0 disables it.
+    dataAgeTimeout: parseDataAgeTimeout(process.env.DATA_AGE_TIMEOUT_SECONDS),
     // Decimals of the Lumina prices. Intents carry the metacontract's value unchanged, so both use 18.
     decimals: parseInt(process.env.LUMINA_DECIMALS || '18', 10),
   },
