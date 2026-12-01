@@ -52,6 +52,8 @@ MIDNIGHT_NODE_URL="wss://rpc.midnight-mainnet.blockfrost.io?project_id=<project 
 MIDNIGHT_PROOF_SERVER_URL="http://127.0.0.1:6300"
 MIDNIGHT_SEED=""
 MIDNIGHT_CONTRACT=""
+# oracle updater secret (64 hex characters) from oracle-cli; keep it in a secret store
+MIDNIGHT_UPDATER_SECRET=""
 # optional
 MIDNIGHT_PRIVATE_STATE_DIR=""
 MIDNIGHT_PRIVATE_STATE_PASSWORD=""
@@ -133,10 +135,11 @@ cast call 0x5612599CF48032d7428399d5Fcb99eDcc75c06A7 \
 
 ## Midnight
 
-The Midnight feeder writes to the key/value oracle from the [DIA Midnight oracles](../../../midnight) repository. Its compiled contract artifacts (contract JS, prover/verifier keys, ZKIR) are vendored in `packages/common/src/midnight/managed/oracle`; recompile the contract there and copy the `managed/oracle` directory over whenever `oracle.compact` changes. The artifacts must be the exact build of the deployed contract: its verifier keys are checked on-chain, and the `compiler/` manifest is checked before each proof. Mainnet and preprod run ledger 9, so the contract is compiled with Compact toolchain 0.36.0.
+The Midnight feeder writes to the key/value oracle from the [DIA Midnight oracles](../../../midnight) repository. Its compiled contract artifacts (contract JS, prover/verifier keys, ZKIR) are vendored in `packages/common/src/midnight/managed/oracle`; whenever `oracle.compact` changes, replace that directory as a whole with `contract/src/managed/oracle` from the build that was deployed (`rm -rf packages/common/src/midnight/managed/oracle && cp -r <oracle repo>/contract/src/managed/oracle packages/common/src/midnight/managed/`). The artifacts must be the exact build of the deployed contract: its verifier keys are checked on-chain, and the `compiler/` manifest is checked before each proof. Mainnet and preprod run ledger 9, so the contract is compiled with Compact toolchain 0.36.0.
 
-- `MIDNIGHT_SEED` is the 24-word mnemonic (or 32-byte hex seed) of the wallet that deployed the contract, or the one it was handed to with `change_oracle_updater`. The wallet pays fees in DUST.
-- `MIDNIGHT_CONTRACT` is the deployed contract address (hex). Deploy it with the `oracle-cli` of the Midnight repository.
+- `MIDNIGHT_SEED` is the 24-word mnemonic (or 32-byte hex seed) of the wallet that pays the fees, in DUST. It does not authorize writes, so any funded wallet works.
+- `MIDNIGHT_UPDATER_SECRET` is the oracle updater secret (64 hex characters) that `oracle-cli` created when it deployed the contract, or when it last changed the updater. The contract stores only its hash and lets only the holder of the secret write. Keep it in a secret store (a Kubernetes Secret). At startup, before the wallet sync, the feeder checks the secret against the contract and stops if it does not match.
+- `MIDNIGHT_CONTRACT` is the deployed contract address (hex). Deploy it with the `oracle-cli` of the Midnight repository. Oracle deployments from before the updater secret authorized writes with `ownPublicKey()`, which any caller can fake; the feeder refuses them.
 - Every write is proven locally, so a [Midnight proof server](https://docs.midnight.network/develop/tutorial/using/proof-server) must be reachable at `MIDNIGHT_PROOF_SERVER_URL`. Its version must match the network (see `oracle-cli/proof-server-*.yml` in the Midnight repository).
 - On startup the wallet syncs against the chain before the first update is sent. On a fresh wallet this can take a long time; set `MIDNIGHT_SYNC_CACHE_DIR` to a persistent, writable directory (a PersistentVolume on Kubernetes) so restarts resume from the saved state. The sync progress is saved there every 5 minutes, and when the sync fails. The feeder exits if the sync does not finish within `MIDNIGHT_SYNC_TIMEOUT_SECONDS`, and the next start continues from the last save. A full sync from scratch replays every shielded and DUST event of the chain and needs several CPU cores; copying the cache file (`wallet-<network>-<address suffix>.json`) from a synced feeder skips it.
 - After that, a watchdog keeps the wallet in sync in the background. The SDK never reconnects a dropped indexer subscription, so the feeder resumes the wallet from its saved state when an indexer connection drops, when the process was suspended (e.g. a laptop sleeping), or when the wallet has had no update for `MIDNIGHT_STALE_RESYNC_SECONDS`. It also saves the sync cache every 10 minutes. Transactions wait for any resync and for the wallet to catch up first.

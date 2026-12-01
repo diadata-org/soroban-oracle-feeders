@@ -203,6 +203,7 @@ export default {
     proofServerUrl: process.env.MIDNIGHT_PROOF_SERVER_URL || 'http://127.0.0.1:6300',
     seed: process.env.MIDNIGHT_SEED || '',
     contractAddress: process.env.MIDNIGHT_CONTRACT || '',
+    updaterSecret: process.env.MIDNIGHT_UPDATER_SECRET || '',
     privateStateDir:
       process.env.MIDNIGHT_PRIVATE_STATE_DIR || path.join(os.tmpdir(), 'midnight-level-db'),
     privateStatePassword:

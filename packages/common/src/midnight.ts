@@ -50,6 +50,8 @@ export type MidnightOracleConfig = {
   proofServerUrl: string;
   seed: string; // BIP-39 mnemonic or 32-byte hex seed
   contractAddress: string;
+  // Oracle updater secret (64 hex characters): the contract checks its hash, not the wallet.
+  updaterSecret: string;
   privateStateDir: string;
   privateStatePassword: string;
   syncCacheDir?: string;
@@ -100,6 +102,8 @@ async function loadSdk() {
     dust,
     hd,
     abstractions,
+    protocol,
+    compactRuntime,
     oracle,
   ] = await Promise.all([
     importEsm<typeof import('@midnightntwrk/ledger-v9')>('@midnightntwrk/ledger-v9'),
@@ -141,6 +145,10 @@ async function loadSdk() {
     importEsm<typeof import('@midnight-ntwrk/wallet-sdk-abstractions')>(
       '@midnight-ntwrk/wallet-sdk-abstractions',
     ),
+    importEsm<typeof import('@midnight-ntwrk/midnight-js-protocol')>(
+      '@midnight-ntwrk/midnight-js-protocol',
+    ),
+    importEsm<typeof import('@midnight-ntwrk/compact-runtime')>('@midnight-ntwrk/compact-runtime'),
     importEsm<typeof OracleContract>(
       pathToFileURL(path.join(MIDNIGHT_ORACLE_ARTIFACTS, 'contract', 'index.js')).href,
     ).catch((err: unknown) => {
@@ -169,6 +177,8 @@ async function loadSdk() {
     dust,
     hd,
     abstractions,
+    protocol,
+    compactRuntime,
     oracle,
   };
 }
@@ -187,8 +197,55 @@ function toSeedBytes(seed: string): Uint8Array {
   return bip39.mnemonicToSeedSync(trimmed);
 }
 
+function parseUpdaterSecret(value: string): Uint8Array {
+  const hex = value.trim().replace(/^0x/i, '');
+  if (!/^[0-9a-fA-F]{64}$/.test(hex)) {
+    throw new Error('MIDNIGHT_UPDATER_SECRET must be 64 hex characters (32 bytes)');
+  }
+  return Uint8Array.from(Buffer.from(hex, 'hex'));
+}
+
+const toHex = (bytes: Uint8Array) => Buffer.from(bytes).toString('hex');
+
+// Checks, before the long wallet sync, that the contract is the secret-authorized oracle and that
+// MIDNIGHT_UPDATER_SECRET is its updater; otherwise every write would be rejected after hours of sync.
+async function checkUpdaterSecret(
+  sdk: Sdk,
+  config: MidnightOracleConfig,
+  secret: Uint8Array,
+): Promise<void> {
+  const publicData = sdk.publicDataProvider.indexerPublicDataProvider({
+    queryURL: config.indexerUrl,
+    subscriptionURL: config.indexerWsUrl,
+  });
+  const read = await publicData.queryContractState(config.contractAddress as any);
+  if (read == null) {
+    throw new Error(`There is no contract at MIDNIGHT_CONTRACT ${config.contractAddress}`);
+  }
+  const era = await sdk.protocol.loadLedgerEra(read.contractState.era);
+  const encoded = era.extractState(read.contractState.serialize());
+  let ledger: ReturnType<typeof sdk.oracle.ledger>;
+  try {
+    ledger = sdk.oracle.ledger(sdk.compactRuntime.StateValue.decode(encoded as any));
+  } catch (err: unknown) {
+    throw new Error(
+      `The contract at ${config.contractAddress} is not the oracle these artifacts were built for ` +
+        `(${String(err)}). Contracts deployed before the updater secret (ownPublicKey() check) are ` +
+        'retired: deploy the current oracle and set MIDNIGHT_CONTRACT to it.',
+    );
+  }
+  const expected = sdk.oracle.pureCircuits.updater_commitment_of(secret);
+  if (toHex(ledger.updater_commitment) !== toHex(expected)) {
+    throw new Error(
+      `MIDNIGHT_UPDATER_SECRET is not the updater of ${config.contractAddress}: its commitment is ` +
+        `${toHex(expected)}, the contract's is ${toHex(ledger.updater_commitment)}`,
+    );
+  }
+  console.log('MIDNIGHT_UPDATER_SECRET matches the oracle updater');
+}
+
 // cli.ts: deriveAllKeys. Same tree positions as before (account 0, address index 0; Zswap,
-// NightExternal and Dust roles), so the wallet, its DUST and the contract's updater key are unchanged.
+// NightExternal and Dust roles), so the wallet and its DUST are unchanged.
 function deriveKeys(sdk: Sdk, masterSeed: Uint8Array, networkId: string): WalletKeys {
   const seeds = sdk.hd.WalletSeeds.fromMasterSeed(masterSeed);
   return {
@@ -605,6 +662,7 @@ export async function connectMidnightOracle(
     MIDNIGHT_NODE_URL: config.nodeUrl,
     MIDNIGHT_CONTRACT: config.contractAddress,
     MIDNIGHT_SEED: config.seed,
+    MIDNIGHT_UPDATER_SECRET: config.updaterSecret,
   })) {
     if (!value) {
       throw new Error(`${name} is not set`);
@@ -615,7 +673,9 @@ export async function connectMidnightOracle(
   quietWalletSyncErrors();
   indexerWsOrigin = new URL(config.indexerWsUrl).origin.replace(/^http/, 'ws');
 
+  const updaterSecret = parseUpdaterSecret(config.updaterSecret);
   const sdk = await loadSdk();
+  await checkUpdaterSecret(sdk, config, updaterSecret);
   const keys = deriveKeys(sdk, toSeedBytes(config.seed), config.networkId);
   const address = String(keys.unshieldedKeystore.getBech32Address());
   console.log(`Midnight wallet address: ${address}`);
@@ -777,8 +837,13 @@ export async function connectMidnightOracle(
 
   // api.ts: compiledOracleContract
   const { CompiledContract } = sdk.compactJs;
+  // The contract checks the hash of this secret, so only the holder of the secret can write. It is
+  // handed to the proof through the `updater_secret` witness and never disclosed or stored.
+  const witnesses: OracleContract.Witnesses<{}> = {
+    updater_secret: ({ privateState }) => [privateState, updaterSecret],
+  };
   const compiledContract = CompiledContract.make('Oracle', sdk.oracle.Contract).pipe(
-    CompiledContract.withVacantWitnesses,
+    CompiledContract.withWitnesses(witnesses as any),
     CompiledContract.withCompiledFileAssets(MIDNIGHT_ORACLE_ARTIFACTS),
   );
 
