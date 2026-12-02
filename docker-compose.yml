@@ -11,6 +11,12 @@ services:
       - midnight-data:/data
     extra_hosts:
       - "host.docker.internal:host-gateway"
+
+  proof-server:
+    image: midnightntwrk/proof-server:9.0.0
+    command: ["midnight-proof-server"]
+    environment:
+      RUST_BACKTRACE: "full"
 #  random:
 #    container_name: random-oracle-feeder
 #    build:
