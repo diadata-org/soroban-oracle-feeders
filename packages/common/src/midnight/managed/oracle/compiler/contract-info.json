@@ -134,19 +134,10 @@
       "proof": true,
       "arguments": [
         {
-          "name": "new_oracle_updater",
+          "name": "new_commitment",
           "type": {
-            "type-name": "Struct",
-            "name": "ZswapCoinPublicKey",
-            "elements": [
-              {
-                "name": "bytes",
-                "type": {
-                  "type-name": "Bytes",
-                  "length": 32
-                }
-              }
-            ]
+            "type-name": "Bytes",
+            "length": 32
           }
         }
       ],
@@ -155,30 +146,48 @@
         "types": [
         ]
       }
+    },
+    {
+      "name": "updater_commitment_of",
+      "pure": true,
+      "proof": false,
+      "arguments": [
+        {
+          "name": "secret",
+          "type": {
+            "type-name": "Bytes",
+            "length": 32
+          }
+        }
+      ],
+      "result-type": {
+        "type-name": "Bytes",
+        "length": 32
+      }
     }
   ],
   "witnesses": [
+    {
+      "name": "updater_secret",
+      "arguments": [
+      ],
+      "result type": {
+        "type-name": "Bytes",
+        "length": 32
+      }
+    }
   ],
   "contracts": [
   ],
   "ledger": [
     {
-      "name": "oracle_updater",
+      "name": "updater_commitment",
       "index": 0,
       "exported": true,
       "storage": "Cell",
       "type": {
-        "type-name": "Struct",
-        "name": "ZswapCoinPublicKey",
-        "elements": [
-          {
-            "name": "bytes",
-            "type": {
-              "type-name": "Bytes",
-              "length": 32
-            }
-          }
-        ]
+        "type-name": "Bytes",
+        "length": 32
       }
     },
     {

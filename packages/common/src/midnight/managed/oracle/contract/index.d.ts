@@ -3,6 +3,7 @@ import type * as __compactRuntime from '@midnight-ntwrk/compact-runtime';
 export type OracleValue = { value: bigint; timestamp: bigint };
 
 export type Witnesses<PS> = {
+  updater_secret(context: __compactRuntime.WitnessContext<Ledger, PS>): [PS, Uint8Array];
 }
 
 export type ImpureCircuits<PS> = {
@@ -13,7 +14,7 @@ export type ImpureCircuits<PS> = {
   set_multiple_values(context: __compactRuntime.CircuitContext<PS>,
                       batch_0: [string, OracleValue][]): Promise<__compactRuntime.CircuitResults<PS, []>>;
   change_oracle_updater(context: __compactRuntime.CircuitContext<PS>,
-                        new_oracle_updater_0: { bytes: Uint8Array }): Promise<__compactRuntime.CircuitResults<PS, []>>;
+                        new_commitment_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, []>>;
 }
 
 export type ProvableCircuits<PS> = {
@@ -24,10 +25,11 @@ export type ProvableCircuits<PS> = {
   set_multiple_values(context: __compactRuntime.CircuitContext<PS>,
                       batch_0: [string, OracleValue][]): Promise<__compactRuntime.CircuitResults<PS, []>>;
   change_oracle_updater(context: __compactRuntime.CircuitContext<PS>,
-                        new_oracle_updater_0: { bytes: Uint8Array }): Promise<__compactRuntime.CircuitResults<PS, []>>;
+                        new_commitment_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, []>>;
 }
 
 export type PureCircuits = {
+  updater_commitment_of(secret_0: Uint8Array): Uint8Array;
 }
 
 export type Circuits<PS> = {
@@ -38,11 +40,13 @@ export type Circuits<PS> = {
   set_multiple_values(context: __compactRuntime.CircuitContext<PS>,
                       batch_0: [string, OracleValue][]): Promise<__compactRuntime.CircuitResults<PS, []>>;
   change_oracle_updater(context: __compactRuntime.CircuitContext<PS>,
-                        new_oracle_updater_0: { bytes: Uint8Array }): Promise<__compactRuntime.CircuitResults<PS, []>>;
+                        new_commitment_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, []>>;
+  updater_commitment_of(context: __compactRuntime.CircuitContext<PS>,
+                        secret_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, Uint8Array>>;
 }
 
 export type Ledger = {
-  readonly oracle_updater: { bytes: Uint8Array };
+  readonly updater_commitment: Uint8Array;
   values: {
     isEmpty(): boolean;
     size(): bigint;
@@ -58,7 +62,8 @@ export declare class Contract<PS = any, W extends Witnesses<PS> = Witnesses<PS>>
   impureCircuits: ImpureCircuits<PS>;
   provableCircuits: ProvableCircuits<PS>;
   constructor(witnesses: W);
-  initialState(context: __compactRuntime.ConstructorContext<PS>): Promise<__compactRuntime.ConstructorResult<PS>>;
+  initialState(context: __compactRuntime.ConstructorContext<PS>,
+               commitment_0: Uint8Array): Promise<__compactRuntime.ConstructorResult<PS>>;
 }
 
 export declare function ledger(state: __compactRuntime.StateValue | __compactRuntime.ChargedState): Ledger;
