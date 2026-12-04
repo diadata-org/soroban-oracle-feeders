@@ -37,9 +37,11 @@ export async function fillToWholeBatches(
   if (added.length) {
     console.log(`Filling the Midnight update with current prices of: ${added.join(', ')}`);
   }
-  if (update.size % batchSize !== 0) {
+  // A short last batch is filled with other assets of the same update, so its entries are still
+  // distinct; only an update of fewer assets than one batch has to repeat entries.
+  if (update.size < batchSize) {
     console.warn(
-      `Only ${update.size} distinct assets can be written; the last Midnight batch repeats entries ` +
+      `Only ${update.size} distinct assets can be written; the Midnight batch repeats entries ` +
         'and may be rejected with custom error 231',
     );
   }

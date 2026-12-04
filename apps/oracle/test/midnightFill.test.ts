@@ -42,6 +42,22 @@ describe('fillToWholeBatches', () => {
     const update = new Map(symbols.slice(0, 11).map((s) => [s, 1]));
     await fillToWholeBatches(update, published, prices, passAll);
     expect(update.size).toBe(12); // only 12 assets exist
+    // the last batch is filled from the first one's distinct assets, so no warning
+    expect(console.warn).not.toHaveBeenCalled();
+  });
+
+  it('warns when fewer than one batch of distinct assets exists', async () => {
+    const few = new Map([['NIGHT', 1]]);
+    await fillToWholeBatches(
+      few,
+      published,
+      new Map([
+        ['NIGHT', 1],
+        ['NEAR', 2],
+      ]),
+      passAll,
+    );
+    expect(few.size).toBe(2);
     expect(console.warn).toHaveBeenCalled();
   });
 
