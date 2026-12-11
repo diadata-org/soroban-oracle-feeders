@@ -864,7 +864,10 @@ export async function connectMidnightOracle(
       }
       return supervisor.transaction(async () => {
         console.log('[tx] proving set_multiple_values...');
-        const finalized = await (contract.callTx as any).set_multiple_values(batch);
+        // The contract rejects the write if this clock (Unix seconds) is further ahead of the block time
+        // than its clock limit (max_clock_ahead_s), or if any timestamp is after it.
+        const nowS = BigInt(Math.floor(Date.now() / 1000));
+        const finalized = await (contract.callTx as any).set_multiple_values(batch, nowS);
         try {
           await saveState(wallet);
         } catch (err: unknown) {
