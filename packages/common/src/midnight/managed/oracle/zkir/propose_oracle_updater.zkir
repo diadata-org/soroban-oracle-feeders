@@ -25,8 +25,8 @@
     { "op": "test_eq", "output": "%t.10", "a": "%t.5", "b": "%t.8" },
     { "op": "cond_select", "output": "%t.11", "bit": "%t.9", "a": "%t.10", "b": "0x00" },
     { "op": "assert", "cond": "%t.11" },
-    { "op": "impact", "guard": "0x01", "inputs": ["0x10", "0x01", "0x01", "0x01", "0x00"] },
-    { "op": "impact", "guard": "0x01", "inputs": ["0x11", "0x01", "0x01", "0x20", "%new_commitment.0", "%new_commitment.1"] },
+    { "op": "impact", "guard": "0x01", "inputs": ["0x10", "0x01", "0x01", "0x01", "0x01"] },
+    { "op": "impact", "guard": "0x01", "inputs": ["0x11", "0x01", "0x02", "0x01", "0x20", "0x01", "%new_commitment.0", "%new_commitment.1"] },
     { "op": "impact", "guard": "0x01", "inputs": ["0x91"] }
   ]
 }

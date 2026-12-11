@@ -1,0 +1,36 @@
+{
+  "version": { "major": 3, "minor": 1 },
+  "do_communications_commitment": true,
+  "inputs": [
+    { "name": "%key.0", "type": "Scalar<BLS12-381>" }
+  ],
+  "outputs": [
+  ],
+  "instructions": [
+    { "op": "private_input", "type": "Scalar<BLS12-381>", "output": "%secret.1", "guard": null },
+    { "op": "constrain_bits", "val": "%secret.1", "bits": 8 },
+    { "op": "private_input", "type": "Scalar<BLS12-381>", "output": "%secret.2", "guard": null },
+    { "op": "constrain_bits", "val": "%secret.2", "bits": 248 },
+    { "op": "persistent_hash", "output": "%bytes.3", "alignment": [{ "tag": "atom", "value": { "length": 32, "tag": "bytes" } }, { "tag": "atom", "value": { "length": 32, "tag": "bytes" } }], "inputs": ["0x00", "0x6469613a6f7261636c653a757064617465723a7631", "%secret.1", "%secret.2"] },
+    { "op": "bytes_into_natives", "outputs": ["%t.4", "%t.5"], "bytes": "%bytes.3" },
+    { "op": "public_input", "type": "Scalar<BLS12-381>", "output": "%t.6", "guard": null },
+    { "op": "public_input", "type": "Scalar<BLS12-381>", "output": "%t.7", "guard": null },
+    { "op": "impact", "guard": "0x01", "inputs": ["0x30"] },
+    { "op": "impact", "guard": "0x01", "inputs": ["0x50", "0x01", "0x01", "0x00"] },
+    { "op": "impact", "guard": "0x01", "inputs": ["0x0c", "0x01", "0x20", "%t.6", "%t.7"] },
+    { "op": "test_eq", "output": "%t.8", "a": "%t.5", "b": "%t.6" },
+    { "op": "test_eq", "output": "%t.9", "a": "%t.4", "b": "%t.7" },
+    { "op": "cond_select", "output": "%t.10", "bit": "%t.8", "a": "%t.9", "b": "0x00" },
+    { "op": "assert", "cond": "%t.10" },
+    { "op": "public_input", "type": "Scalar<BLS12-381>", "output": "%t.11", "guard": null },
+    { "op": "impact", "guard": "0x01", "inputs": ["0x30"] },
+    { "op": "impact", "guard": "0x01", "inputs": ["0x50", "0x01", "0x01", "0x02"] },
+    { "op": "impact", "guard": "0x01", "inputs": ["0x10", "0x01", "0x01", "-0x01", "%key.0"] },
+    { "op": "impact", "guard": "0x01", "inputs": ["0x18"] },
+    { "op": "impact", "guard": "0x01", "inputs": ["0x0d", "0x01", "0x01", "%t.11"] },
+    { "op": "impact", "guard": "%t.11", "inputs": ["0x70", "0x01", "0x01", "0x02"] },
+    { "op": "impact", "guard": "%t.11", "inputs": ["0x10", "0x01", "0x01", "-0x01", "%key.0"] },
+    { "op": "impact", "guard": "%t.11", "inputs": ["0x19"] },
+    { "op": "impact", "guard": "%t.11", "inputs": ["0xa1"] }
+  ]
+}

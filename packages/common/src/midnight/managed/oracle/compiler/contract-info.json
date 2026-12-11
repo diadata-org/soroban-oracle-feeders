@@ -72,6 +72,13 @@
               }
             ]
           }
+        },
+        {
+          "name": "now_s",
+          "type": {
+            "type-name": "Uint",
+            "maxval": 18446744073709551615
+          }
         }
       ],
       "result-type": {
@@ -120,6 +127,13 @@
               ]
             }
           }
+        },
+        {
+          "name": "now_s",
+          "type": {
+            "type-name": "Uint",
+            "maxval": 18446744073709551615
+          }
         }
       ],
       "result-type": {
@@ -129,7 +143,26 @@
       }
     },
     {
-      "name": "change_oracle_updater",
+      "name": "remove_value",
+      "pure": false,
+      "proof": true,
+      "arguments": [
+        {
+          "name": "key",
+          "type": {
+            "type-name": "Opaque",
+            "tsType": "string"
+          }
+        }
+      ],
+      "result-type": {
+        "type-name": "Tuple",
+        "types": [
+        ]
+      }
+    },
+    {
+      "name": "propose_oracle_updater",
       "pure": false,
       "proof": true,
       "arguments": [
@@ -138,6 +171,49 @@
           "type": {
             "type-name": "Bytes",
             "length": 32
+          }
+        }
+      ],
+      "result-type": {
+        "type-name": "Tuple",
+        "types": [
+        ]
+      }
+    },
+    {
+      "name": "cancel_oracle_updater_handover",
+      "pure": false,
+      "proof": true,
+      "arguments": [
+      ],
+      "result-type": {
+        "type-name": "Tuple",
+        "types": [
+        ]
+      }
+    },
+    {
+      "name": "accept_oracle_updater",
+      "pure": false,
+      "proof": true,
+      "arguments": [
+      ],
+      "result-type": {
+        "type-name": "Tuple",
+        "types": [
+        ]
+      }
+    },
+    {
+      "name": "set_max_clock_ahead",
+      "pure": false,
+      "proof": true,
+      "arguments": [
+        {
+          "name": "seconds",
+          "type": {
+            "type-name": "Uint",
+            "maxval": 18446744073709551615
           }
         }
       ],
@@ -191,8 +267,33 @@
       }
     },
     {
-      "name": "values",
+      "name": "pending_updater_commitment",
       "index": 1,
+      "exported": true,
+      "storage": "Cell",
+      "type": {
+        "type-name": "Struct",
+        "name": "Maybe",
+        "elements": [
+          {
+            "name": "is_some",
+            "type": {
+              "type-name": "Boolean"
+            }
+          },
+          {
+            "name": "value",
+            "type": {
+              "type-name": "Bytes",
+              "length": 32
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "values",
+      "index": 2,
       "exported": true,
       "storage": "Map",
       "key": {
@@ -218,6 +319,16 @@
             }
           }
         ]
+      }
+    },
+    {
+      "name": "max_clock_ahead_s",
+      "index": 3,
+      "exported": true,
+      "storage": "Cell",
+      "type": {
+        "type-name": "Uint",
+        "maxval": 18446744073709551615
       }
     }
   ]
