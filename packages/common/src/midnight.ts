@@ -19,6 +19,8 @@ export type MidnightOracleValue = { value: bigint; timestamp: bigint };
 // The oracle contract takes a fixed-width `Vector<10, [key, value]>` (Compact has no dynamic vectors
 // as circuit arguments), so every batch update carries exactly this many entries.
 export const MIDNIGHT_BATCH_SIZE = 10;
+// Circuits whose verifier key the committee normally keeps off the chain (see joinZkConfigProvider).
+const MIDNIGHT_WINDOW_CIRCUITS: readonly string[] = ['set_max_clock_ahead'];
 
 // Compiled output of `oracle.compact` (contract JS, prover/verifier keys and ZKIR), copied from
 // contract/src/managed/oracle of the Midnight oracle repository. Resolved against `src` so it works
@@ -847,13 +849,33 @@ export async function connectMidnightOracle(
     CompiledContract.withCompiledFileAssets(MIDNIGHT_ORACLE_ARTIFACTS),
   );
 
-  // api.ts: joinContract
-  const contract = await sdk.contracts.findDeployedContract(providers as any, {
-    contractAddress: config.contractAddress,
-    compiledContract: compiledContract as any,
-    privateStateId: PRIVATE_STATE_ID,
-    initialPrivateState: {},
+  // api.ts: joinProviders. findDeployedContract refuses a contract that has no verifier key for any
+  // circuit of the build. The committee keeps the key of set_max_clock_ahead off the chain except while
+  // it changes the clock limit, so that circuit alone is hidden from the check; every other circuit
+  // must still be on chain with the same key. The feeder never calls it.
+  const joinZkConfigProvider = new Proxy(zkConfigProvider, {
+    get(target, prop) {
+      if (prop === 'getVerifierKeys') {
+        return (circuitIds: string[]) =>
+          target.getVerifierKeys(
+            circuitIds.filter((id) => !MIDNIGHT_WINDOW_CIRCUITS.includes(id)) as any,
+          );
+      }
+      const value = Reflect.get(target, prop, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
   });
+
+  // api.ts: joinContract
+  const contract = await sdk.contracts.findDeployedContract(
+    { ...providers, zkConfigProvider: joinZkConfigProvider } as any,
+    {
+      contractAddress: config.contractAddress,
+      compiledContract: compiledContract as any,
+      privateStateId: PRIVATE_STATE_ID,
+      initialPrivateState: {},
+    },
+  );
   console.log(`Joined Midnight oracle contract at ${config.contractAddress}`);
 
   return {
